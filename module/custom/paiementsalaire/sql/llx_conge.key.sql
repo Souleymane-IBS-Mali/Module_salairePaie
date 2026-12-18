@@ -16,5 +16,5 @@
 --
 -- ========================================================================
 
-ALTER TABLE llx_conge;
---drop table llx_conge;
+--ALTER TABLE llx_conge;
+drop table llx_conge;

@@ -65,3 +65,43 @@ Statut  : stable
 Type    : ajout d’une nouvelle fonctionnalité
         : Ajout de la gestion des congés et amélioration de la génération des bulletins avec enregistrement des jours acquis,
           des jours payés et du solde de congé.
+
+V1.6.0
+Statut  : stable
+Type    : ajout de nouvelles fonctionnalités
+
+    Audits de paie
+    1- Comparaison de deux mois de paie pour tous les salariés de la société.
+    2- Sélection des mois et années pour lesquels des bulletins ont été générés.
+    3- Comparaison du salaire de base, du salaire brut, de l’ITS, du salaire net,
+       du net à payer, du coût total et de la situation matrimoniale.
+    4- Affichage des écarts et des raisons des changements : catégorie, ancienneté,
+       variation des montants, ajout ou absence de primes et indemnités,
+       selon les informations disponibles dans les bulletins.
+    5- Visualisation du récapitulatif et export Excel de la comparaison.
+
+    Gestion de la facturation dans les exports Excel
+    1- Sélection de la société dans la liste, puis accès à ses paramètres de facturation.
+    2- Configuration des taux par société et par type de contrat : CDD, CDI
+       et autres types de contrat configurés.
+    3- Paramétrage des provisions pour précarité, congés et 13e mois,
+       des honoraires de gestion et de la TVA.
+    4- Sélection des provisions incluses dans le coût et dans la base des honoraires.
+    5- Définition du mois de prise d’effet et conservation des anciennes versions
+       des paramètres, avec confirmation native Dolibarr avant enregistrement.
+    6- Ajout des colonnes suivantes après le coût dans les exports Excel :
+       - Contrat ;
+       - Provision précarité ;
+       - Provision congé ;
+       - Provision 13e mois ;
+       - Coût total avec provisions ;
+       - Base honoraires ;
+       - Honoraires de gestion ;
+       - Coût total HT ;
+       - TVA ;
+       - Coût total TTC facturé.
+    7- Application de la configuration correspondant à la société, au contrat
+       historique et au mois du bulletin exporté.
+    8- Ajout d’une feuille PARAMETRES FACTURATION indiquant les taux,
+       la version et la date d’effet utilisés dans le fichier Excel.
+    9- Conservation des colonnes et des calculs déjà présents dans les exports.

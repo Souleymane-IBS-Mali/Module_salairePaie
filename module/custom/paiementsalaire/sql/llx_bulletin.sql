@@ -58,5 +58,10 @@ CREATE TABLE llx_bulletin
     logo_societe                VARCHAR(255),
     nom_convention              VARCHAR(255),
     pourcentage                 VARCHAR(5),
+    nb_jour_travailler          integer,
+    taux_jours_travailler       VARCHAR(4),
+    conge_acquis                DECIMAL(10,2), 
+    conge_paye                  DECIMAL(10,2), 
+    solde_conge                 DECIMAL(10,2),
     date_creation               timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 )ENGINE=innodb;  

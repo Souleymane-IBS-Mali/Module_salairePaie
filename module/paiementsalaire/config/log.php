@@ -270,37 +270,89 @@ print '<div>';
 print '<span style="float:right; margin-left:20px;">';
 
 $page_link = '';
+
 if ($total_pages > 1) {
+
     $base_url = $_SERVER['PHP_SELF'].'?mainmenu=paiementsalaire&leftmenu=configuration';
-    $base_url .= '&limit='.urlencode($limit_get !== '' ? $limit_get : (string) $limit);
+    $base_url .= '&limit='.urlencode($limit_get !== '' ? $limit_get : (string)$limit);
     $base_url .= '&action=recherche';
     $base_url .= '&nom_prenom='.urlencode($nom_prenom);
     $base_url .= '&object_concerne='.urlencode($object_concerne);
     $base_url .= '&date_action='.urlencode($date_action);
     $base_url .= '&description='.urlencode($description);
+
     if ($id_societe > 0) {
         $base_url .= '&id_societe='.$id_societe;
     }
+
     if ($id_convention > 0) {
         $base_url .= '&id_convention='.$id_convention;
     }
 
+    // Début
     if ($nb_page > 1) {
-        $page_link .= '<a href="'.$base_url.'&arret=0&nbpage=1" style="padding:5px"><b>Debut</b></a>&nbsp;&nbsp;';
+        $page_link .= '<a href="'.$base_url.'&arret=0&nbpage=1"
+            style="padding:6px 10px;
+            border:1px solid #d0d0d0;
+            border-radius:4px;
+            text-decoration:none;
+            color:#444;">
+            <b>Début</b></a>&nbsp;&nbsp;';
     }
 
     $page_start = max(1, $nb_page - 2);
-    $page_end = min($total_pages, $nb_page + 3);
+    $page_end   = min($total_pages, $nb_page + 3);
 
     for ($p = $page_start; $p <= $page_end; $p++) {
-        $style = ($p === $nb_page) ? 'background-color:yellow; padding:5px' : 'padding:5px';
+
         $offset = ($p - 1) * $limit;
-        $page_link .= '<a href="'.$base_url.'&arret='.$offset.'&nbpage='.$p.'" style="'.$style.'"><b>'.$p.'</b></a>&nbsp;&nbsp;';
+
+        if ($p == $nb_page) {
+
+            $page_link .= '<a href="'.$base_url.'&arret='.$offset.'&nbpage='.$p.'"
+                style="
+                    background:#2563EB;
+                    color:#FFFFFF;
+                    padding:6px 10px;
+                    border-radius:4px;
+                    border:1px solid #2563EB;
+                    text-decoration:none;
+                    font-weight:bold;
+                ">
+                '.$p.'
+            </a>&nbsp;&nbsp;';
+
+        } else {
+
+            $page_link .= '<a href="'.$base_url.'&arret='.$offset.'&nbpage='.$p.'"
+                style="
+                    background:#FFFFFF;
+                    color:#444444;
+                    padding:6px 10px;
+                    border-radius:4px;
+                    border:1px solid #d0d0d0;
+                    text-decoration:none;
+                ">
+                '.$p.'
+            </a>&nbsp;&nbsp;';
+        }
     }
 
+    // Fin
     if ($nb_page < $total_pages) {
+
         $last_offset = ($total_pages - 1) * $limit;
-        $page_link .= '<a href="'.$base_url.'&arret='.$last_offset.'&nbpage='.$total_pages.'" style="padding:5px"><b>Fin</b></a>&nbsp;&nbsp;';
+
+        $page_link .= '<a href="'.$base_url.'&arret='.$last_offset.'&nbpage='.$total_pages.'"
+            style="
+                padding:6px 10px;
+                border:1px solid #d0d0d0;
+                border-radius:4px;
+                text-decoration:none;
+                color:#444;
+            ">
+            <b>Fin</b>
+        </a>&nbsp;&nbsp;';
     }
 }
 

@@ -41,7 +41,7 @@ CREATE TABLE llx_simulation
     atmp_salarie                                    VARCHAR(15),
     prestation_familiale_patro                      VARCHAR(15),
     prestation_familiale_salarie                    VARCHAR(15),
-    reatraite_patro                                 VARCHAR(15),
+    retraite_patro                                 VARCHAR(15),
     retraite_salarie                                VARCHAR(15),
     invalidite_allocation_survivant_patro           VARCHAR(15),
     invalidite_allocation_survivant_salarie         VARCHAR(15),
@@ -50,6 +50,8 @@ CREATE TABLE llx_simulation
     amo_patro                                       VARCHAR(15),
     amo_salarie                                     VARCHAR(15),
     primesindemnites                                TEXT,
+    montant_cfe                                     VARCHAR(15),
+    montant_tl                                      VARCHAR(15),
     its                                             VARCHAR(15),
     cout                                            VARCHAR(15),
     date_creation               timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP

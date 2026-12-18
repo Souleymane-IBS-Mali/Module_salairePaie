@@ -18,7 +18,8 @@
 
 CREATE TABLE llx_salairepaie_societe
 (
-  rowid                 integer AUTO_INCREMENT PRIMARY KEY,
-  fk_societe            integer,
-  societe_mere          integer --1= utilisée les informations de la société mère 0= utilisé les information du tier
+  rowid                           integer AUTO_INCREMENT PRIMARY KEY,
+  fk_societe                      integer,
+  societe_mere                    integer, -- 1= utilisée les informations de la société mère 0= utilisé les information du tier
+  afficher_regularisation_its     integer -- afficher la regularisation its sur les bulletins
 )ENGINE=innodb;

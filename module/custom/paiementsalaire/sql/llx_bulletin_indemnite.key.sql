@@ -17,4 +17,6 @@
 -- ========================================================================
 
 ALTER TABLE llx_bulletin_indemnite ADD libelle VARCHAR(150);
+ALTER TABLE llx_bulletin_indemnite ADD cotisable integer;
+ALTER TABLE llx_bulletin_indemnite ADD imposable integer;
 --drop table llx_bulletin_indemnite;

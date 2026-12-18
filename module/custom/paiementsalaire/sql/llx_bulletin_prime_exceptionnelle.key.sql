@@ -17,4 +17,6 @@
 -- ========================================================================
 
 ALTER TABLE llx_bulletin_prime_exceptionnelle ADD libelle VARCHAR(150);
+ALTER TABLE llx_bulletin_prime_exceptionnelle ADD cotisable integer;
+ALTER TABLE llx_bulletin_prime_exceptionnelle ADD imposable integer;
 --drop table llx_bulletin_prime_exceptionnelle;

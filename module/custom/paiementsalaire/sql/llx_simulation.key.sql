@@ -16,3 +16,6 @@
 --
 -- ========================================================================
 --DROP TABLE llx_simulation;
+ALTER TABLE llx_simulation ADD montant_cfe VARCHAR(15);
+ALTER TABLE llx_simulation ADD montant_tl VARCHAR(15);
+ALTER TABLE llx_simulation CHANGE COLUMN reatraite_patro retraite_patro VARCHAR(15);

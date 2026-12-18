@@ -16,5 +16,5 @@
 --
 -- ========================================================================
 
-ALTER TABLE llx_salairepaie_societe;
+ALTER TABLE llx_salairepaie_societe ADD afficher_regularisation_its integer default 0;
 --drop table llx_salairepaie_societe;

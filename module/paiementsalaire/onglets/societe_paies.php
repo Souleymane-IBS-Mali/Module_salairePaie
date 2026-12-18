@@ -666,6 +666,60 @@ if($action == "reouvrirrMois"){
 
 							$c = $i;
 								if ($c < $num_all) {
+
+									// Vérification : salaire déjà généré dans une autre société
+								$sql_verif_autre_societe = "SELECT rowid, fk_societe
+								FROM ".MAIN_DB_PREFIX."bulletin
+								WHERE fk_salarie=".(int) $fk_salarie."
+								AND mois=".(int) $mois."
+								AND annee=".(int) $annee."
+								AND fk_societe <> ".(int) $id_societe;
+
+								$res_verif_autre_societe = $db->query($sql_verif_autre_societe);
+
+								if ($res_verif_autre_societe && $db->num_rows($res_verif_autre_societe) > 0) {
+
+									$obj_autre_societe = $db->fetch_object($res_verif_autre_societe);
+
+									// Récupération du nom de l'autre société
+									$nom_autre_societe = "N/A";
+
+									if (!empty($obj_autre_societe->fk_societe)) {
+
+									$sql_nom_societe = "SELECT nom
+									FROM ".MAIN_DB_PREFIX."societe
+									WHERE rowid=".(int) $obj_autre_societe->fk_societe;
+
+									$res_nom_societe = $db->query($sql_nom_societe);
+
+									if ($res_nom_societe && ($obj_nom_societe = $db->fetch_object($res_nom_societe))) {
+									$nom_autre_societe = $obj_nom_societe->nom;
+									}
+									}
+
+									print '<a target="_blank"
+									href="./salarie_information.php?mainmenu=paiementsalaire&leftmenu=salarie
+									&fk_salarie='.$obj_salarie->rowid.'
+									&id_societe='.$id_societe.'
+									&id='.$obj_salarie->id_user.'
+									&id_convention='.$id_convention.'
+									&action=detail">'
+									.$obj_salarie->firstname.' '.$obj_salarie->lastname.
+									'</a> <mark>
+									Matricule="'.$obj_salarie->matricule.'"
+									possède déjà un salaire généré pour '.$mois.'/'.$annee.'
+									dans la société "'.$nom_autre_societe.'".
+									On ne peut pas générer son salaire dans cette société.
+									</mark><br><br>';
+
+									$ok = false;
+
+									// Passer au salarié suivant
+									if ($c < $num_all) {
+										$obj_salarie = $db->fetch_object($result_global);
+									}
+
+								}
 									//Objet Utilisateur
 									//A ce point tous les salariés ont un contrat
 									//Verifions si le contrat est toujours actif (CDD);

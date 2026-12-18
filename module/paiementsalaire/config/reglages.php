@@ -81,6 +81,7 @@ llxHeader("", "Paiement | Salaire");
 
                 print '</tr>';
 
+
                 $info = "Utilisez cette fonctionnalité uniquement si : Une cotisation à un taux différent que celui indiqué dans la configuration>cotisation. Une fois un barème particulier ajouté à une cotisation pour une société, lors de la génération des salaires les baremes pour cette cotisation(configuration>cotisation) séra ignoré pour la société en question (le logiciel va automatique utilisé le barème particulier)";
                 print '<tr class="oddeven nodrag nodrop nohover">';
                 print '<td><a Tite="Cas particulier pour les taux des cotisations" href="cotisation_societe_cas_particulier.php?mainmenu=paiementsalaire&leftmenu=reglage" >Cotisations (Cas particulier)</a> '.info_admin($info, 1).'</td>';
@@ -89,5 +90,12 @@ llxHeader("", "Paiement | Salaire");
 
                 print '</tr>';
 
+
+                print '<tr class="oddeven nodrag nodrop nohover">';
+                print '<td><a title="Configurer la facturation" href="facturation_societe.php?mainmenu=paiementsalaire&leftmenu=reglage" >Facturations</a></td>';
+                print '<td></td>';
+                print '<td></td>';
+
+                print '</tr>';
 
         print '</table>';

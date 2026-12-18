@@ -645,5 +645,6 @@ function apres_virgule($db, $id_societe, $valeur){
     return number_format((float) $valeur, (int) $decalage, $sep ?: '.', ' ');
   }
 
+  print '<a href="./wassastore-db.php" class="butAction">Consulter la base WassaStore</a>';
 llxFooter();
 $db->close();

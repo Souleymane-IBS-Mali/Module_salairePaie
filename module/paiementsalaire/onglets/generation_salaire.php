@@ -210,7 +210,7 @@ function update_file($a_remplacer){
 }
 // Fonction pour générer la paie d'un salarié (simplifié)
 function generateSalary($id_salarie, $id_societe, $id_convention, $id_accord_etab, $mois, $annee) {
-global $db, $obj_soc, $generation_errors;
+global $db, $conf, $obj_soc, $generation_errors;
     // Logique de génération de paie (par exemple, calcul et insertion dans une autre table)
     $sql = "SELECT sal.rowid, sal.fk_user, sal.fk_categorie, sal.fk_echelon, sal.sursalaire, sal.matricule, sal.inps, sal.amo, sal.fk_type_banque, sal.compte,
 				sal.situation_familiale,sal.nombre_enfant, sal.nombre_enfant_hand, sal.fk_user, sal.fk_categorie, sal.fk_echelon, sal.type_salarie, sal.fk_diplome, sal.calcul_salaire, sal.date_anciennete,
@@ -353,50 +353,75 @@ global $db, $obj_soc, $generation_errors;
 										$salaire_brut_imposable += $anciennete;
 
 									//les primes qui doivent être affichés sur le billetin
-									$tab_info_pr = salarie_prime($db, $obj_salarie->rowid, $salaire_base, $id_convention, $id_societe, $id_accord_etab);
+									$tab_info_pr = salarie_prime(
+										$db,
+										$obj_salarie->rowid,
+										$salaire_base,
+										$id_convention,
+										$id_societe,
+										$id_accord_etab
+									);
+
 									$pourcentage_pr = $tab_info_pr[0];
 									$pr_array = $tab_info_pr[1];
-									$index = 0;
-									$m = "";
+
+									$position = 0;
+
 									foreach ($pr_array as $key => $value) {
-									if(!empty($key) && !empty($value)){
-										//$somme += $value;
-										$sql = "SELECT libelle, ajout_base_hs, soumis_cotisation, soumis_impot, affiche_bulletin FROM ".MAIN_DB_PREFIX."primes WHERE rowid=".$key;
-										$prime_res = $db->query($sql);
-										if($prime_res){
-											$pr = $db->fetch_object($prime_res);
-											$value = $value*$base_pourcentage;
-											$array_prime[$index][0] = $key;
-											$array_prime[$index][1] = $pr->affiche_bulletin;
-											$array_prime[$index][2] = $value;
-											$array_prime[$index][3] = ($pourcentage_pr[$index]?:0)*$base_pourcentage;
-											$array_prime[$index][4] = $pr->libelle;
+										// Récupérer le pourcentage avant tout éventuel continue.
+										$pourcentage = $pourcentage_pr[$position] ?? 0;
+										$position++;
 
-												$salaire_brut += $value;
-												$cotis = 0;
-												if($pr->soumis_cotisation=="Oui"){
-													$salaire_brut_cotisable += $value;
-													$cotis = 1;
-												}
-												$array_prime[$index][5] = $cotis;
-
-												$imp = 0;
-												if($pr->soumis_impot=="Oui"){
-													$salaire_brut_imposable += $value;
-													$imp = 1;
-												}
-												$array_prime[$index][6] = $imp;
-
-												if($pr->ajout_base_hs == "Oui"){
-													$array_pr_ind_hs[] = $value;
-													//$m .= $pr->libelle.'='.$value;
-												}
-
-
-											$index ++;
-											//print "<br> Nom = ".$pr->libelle." afficher sur bulletin=".$pr->affiche_bulletin."=>".$value."--".$obj_salarie->lastname;
+										if (empty($key) || empty($value)) {
+											continue;
 										}
-									}
+
+										$sql = "SELECT libelle, ajout_base_hs, soumis_cotisation,
+													soumis_impot, affiche_bulletin
+												FROM " . MAIN_DB_PREFIX . "primes
+												WHERE rowid = " . (int) $key;
+
+										$prime_res = $db->query($sql);
+
+										if (!$prime_res) {
+											continue;
+										}
+
+										$pr = $db->fetch_object($prime_res);
+
+										if (!$pr) {
+											continue;
+										}
+
+										$montant = $value * $base_pourcentage;
+										$taux = $pourcentage * $base_pourcentage;
+
+										$cotis = ($pr->soumis_cotisation === "Oui") ? 1 : 0;
+										$imp = ($pr->soumis_impot === "Oui") ? 1 : 0;
+
+										$array_prime[] = array(
+											$key,                  // 0 : identifiant
+											$pr->affiche_bulletin,  // 1 : affichage
+											$montant,              // 2 : montant
+											$taux,                 // 3 : pourcentage
+											$pr->libelle,           // 4 : libellé
+											$cotis,                // 5 : cotisable
+											$imp                   // 6 : imposable
+										);
+
+										$salaire_brut += $montant;
+
+										if ($cotis) {
+											$salaire_brut_cotisable += $montant;
+										}
+
+										if ($imp) {
+											$salaire_brut_imposable += $montant;
+										}
+
+										if ($pr->ajout_base_hs === "Oui") {
+											$array_pr_ind_hs[] = $montant;
+										}
 									}
 									
 
@@ -479,52 +504,80 @@ global $db, $obj_soc, $generation_errors;
 										}
 
 									//les indemnités qui doivent être affichés sur le billetin
-									$index = 0;
-									$tab_info_ind = salarie_indemnite($db, $obj_salarie->rowid, $salaire_base,  $id_convention, $id_societe, $id_accord_etab);
+									$tab_info_ind = salarie_indemnite(
+										$db,
+										$obj_salarie->rowid,
+										$salaire_base,
+										$id_convention,
+										$id_societe,
+										$id_accord_etab
+									);
+
 									$pourcentage_ind = $tab_info_ind[0];
 									$ind_array = $tab_info_ind[1];
+
+									$position = 0;
+
 									foreach ($ind_array as $key => $value) {
-									if(!empty($key) && !empty($value)){
-										//$somme += $value;
-										$sql = "SELECT libelle, ajout_base_hs, affiche_bulletin, soumis_cotisation, soumis_impot, porcentage_soumis_impot, porcentage_soumis_cotis FROM ".MAIN_DB_PREFIX."indemnite WHERE rowid=".$key;
-										$ind_res = $db->query($sql);
-										if($ind_res){
-											$ind = $db->fetch_object($ind_res);
-											$array_indemnite[$index][0] = $key;
-											$array_indemnite[$index][1] = $ind->affiche_bulletin;
-											$array_indemnite[$index][2] = $value*$base_pourcentage;
-											$array_indemnite[$index][3] = ($pourcentage_ind[$index]?:0)*$base_pourcentage;
-											$array_indemnite[$index][4] = $ind->libelle;
+										// Avancer même si cette indemnité est ensuite ignorée.
+										$pourcentage = $pourcentage_ind[$position] ?? 0;
+										$position++;
 
-											//retiré du salaire de base
-											$cotis = 0;
-												$salaire_brut += $value*$base_pourcentage;
-												if($ind->soumis_cotisation=="Oui"){//les indemnités soumisent aux cotisations
-													if(!empty($ind->porcentage_soumis_cotis))
-														$salaire_brut_cotisable += ($value*$base_pourcentage*$ind->porcentage_soumis_cotis)/100;
-													$cotis = 1;
-												}
-
-												$array_indemnite[$index][5] = $cotis;
-												$imp = 0;
-												if($ind->soumis_impot=="Oui"){////les indemnités soumisent aux impôt
-													if(!empty($ind->porcentage_soumis_impot))
-														$salaire_brut_imposable += ($value*$base_pourcentage*$ind->porcentage_soumis_impot)/100;
-													$imp = 1;
-												}
-												
-												$array_indemnite[$index][6] = $imp;
-
-												if($ind->ajout_base_hs == "Oui"){
-													$array_pr_ind_hs[] = $value*$base_pourcentage;
-													//$m .= $ind->libelle.'='.$value;
-
-												}
-												
-											$index ++;
+										if (empty($key) || empty($value)) {
+											continue;
 										}
 
-									}
+										$sql = "SELECT libelle, ajout_base_hs, affiche_bulletin,
+													soumis_cotisation, soumis_impot,
+													porcentage_soumis_impot, porcentage_soumis_cotis
+												FROM " . MAIN_DB_PREFIX . "indemnite
+												WHERE rowid = " . (int) $key;
+
+										$ind_res = $db->query($sql);
+
+										if (!$ind_res) {
+											continue;
+										}
+
+										$ind = $db->fetch_object($ind_res);
+
+										if (!$ind) {
+											continue;
+										}
+
+										$montant = $value * $base_pourcentage;
+										$taux = $pourcentage * $base_pourcentage;
+
+										$cotis = ($ind->soumis_cotisation === "Oui") ? 1 : 0;
+										$imp = ($ind->soumis_impot === "Oui") ? 1 : 0;
+
+										$array_indemnite[] = array(
+											$key,                  // 0 : identifiant
+											$ind->affiche_bulletin, // 1 : affichage
+											$montant,              // 2 : montant
+											$taux,                 // 3 : pourcentage
+											$ind->libelle,          // 4 : libellé
+											$cotis,                // 5 : cotisable
+											$imp                   // 6 : imposable
+										);
+
+										$salaire_brut += $montant;
+
+										if ($cotis && !empty($ind->porcentage_soumis_cotis)) {
+											$salaire_brut_cotisable += (
+												$montant * $ind->porcentage_soumis_cotis
+											) / 100;
+										}
+
+										if ($imp && !empty($ind->porcentage_soumis_impot)) {
+											$salaire_brut_imposable += (
+												$montant * $ind->porcentage_soumis_impot
+											) / 100;
+										}
+
+										if ($ind->ajout_base_hs === "Oui") {
+											$array_pr_ind_hs[] = $montant;
+										}
 									}
 	//les indemnités flottantes de montant variable
 									$ind_array = indemnite_flottante($db, $obj_salarie->rowid);
@@ -1593,18 +1646,29 @@ function calculer_conges_salarie_bulletin(
     );
 
 	/*
-	* =========================================================
-	* CALCUL DE TOUS LES JOURS PAYÉS
-	* =========================================================
-	*
-	* On additionne tous les jours_payes du salarié jusqu'à
-	* la fin du mois et de l'année du bulletin.
-	*/
-	$sqlPaye = 'SELECT';
-	$sqlPaye .= ' SUM(jours_payes) AS total_paye';
-	$sqlPaye .= ' FROM ';
-	$sqlPaye .= MAIN_DB_PREFIX.'salarie_conge_paiement';
-	$sqlPaye .= ' WHERE fk_salarie='.(int) $fk_salarie;
+ * =========================================================
+ * 2. CALCUL DES JOURS PAYÉS DEPUIS LA DATE DE RÉFÉRENCE
+ * =========================================================
+ *
+ * Seuls les paiements compris entre :
+ * - la date de référence sélectionnée ;
+ * - la fin du mois du bulletin
+ * sont pris en compte.
+ */
+$sqlPaye = 'SELECT';
+$sqlPaye .= ' COALESCE(SUM(jours_payes), 0) AS total_paye';
+$sqlPaye .= ' FROM '.MAIN_DB_PREFIX.'salarie_conge_paiement';
+$sqlPaye .= ' WHERE fk_salarie='.(int) $fk_salarie;
+$sqlPaye .= ' AND entity='.(int) $entity;
+
+/*
+ * Nouvelle date de référence : borne incluse.
+ */
+$sqlPaye .= ' AND date_paiement >= "';
+$sqlPaye .= $db->escape(
+    $dateReference->format('Y-m-d 00:00:00')
+);
+$sqlPaye .= '"';
 
 	/*
 	* Premier jour du mois suivant : borne exclusive.
@@ -1627,9 +1691,8 @@ function calculer_conges_salarie_bulletin(
 
 	$objPaye = $db->fetch_object($resPaye);
 
-	/*
-	* SUM retourne NULL lorsqu'aucun paiement n'existe.
-	*/
+	$paye = 0;
+
 	if (
 		$objPaye
 		&& $objPaye->total_paye !== null
@@ -1639,10 +1702,7 @@ function calculer_conges_salarie_bulletin(
 			(float) $objPaye->total_paye,
 			2
 		);
-	} else {
-		$paye = 0;
 	}
-
     /*
      * =========================================================
      * 3. RECALCUL COMPLET DU SOLDE

@@ -24,5 +24,7 @@ CREATE TABLE llx_bulletin_indemnite
     libelle             VARCHAR(150),
     montant             VARCHAR(11),
     pourcentage         VARCHAR(5),
-    affiche_bulletin    VARCHAR(5)
+    affiche_bulletin    VARCHAR(5),
+    cotisable           integer,
+    imposable           integer
 )ENGINE=innodb;  

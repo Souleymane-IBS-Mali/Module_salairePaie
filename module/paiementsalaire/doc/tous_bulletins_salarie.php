@@ -804,65 +804,51 @@ function apres_virgule($db, $id_societe, $valeur, $decalage){
 		$tab = explode("/",$debut);
 		$logodir = $conf->mycompany->dir_output;
 		if($info_soc->societe_mere == 0){
-			$logo_1 = $tab[0].'/'.$tab[1].'/'.$tab[2].'/'.$tab[3].'/documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.$bulletin_obj->logo_societe;
-      $logo_2 = $tab[0].'/'.$tab[1].'/dolibarr_documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.($bulletin_obj->logo_societe?$bulletin_obj->logo_societe:"vide.png");
+        $logo_1 = $tab[0].'/'.$tab[1].'/'.$tab[2].'/'.$tab[3].($tab[4]?'/'.$tab[4]:'').'/documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.$bulletin_obj->logo_societe;
+        $logo_2 = $tab[0].'/'.$tab[1].'/dolibarr_documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.($bulletin_obj->logo_societe?$bulletin_obj->logo_societe:"vide.png");
+        $logo_3 = $tab[0].'/'.$tab[1].'/dolibarr_documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.$mysoc->logo;
+        $logo_4 = $tab[0].'/'.$tab[1].'/'.$tab[2].'/'.$tab[3].($tab[4]?'/'.$tab[4]:'').'/documents/societe/'.$bulletin_obj->fk_societe.'/logos/'.$mysoc->logo;
 
-			if(is_readable($logo_2)){
-				///home/dolites/public_html
-				$pdf->Image($logo_2,20,12, 40,19);
-			}else if(is_readable($logo_1)){
-				$pdf->Image($logo_1,20,12, 40,19);
-	
-			}else{
-	
-				
-				$pdf->SetFont('Helvetica','B',16);
-				$pdf->SetY(12);
-				$pdf->SetX(20);
-				$pdf->MultiCell(40,19,utf8_decode("Logo"),0,'C');
-			}
-
-			/*$img = '../config/logo_societe/'.$bulletin_obj->fk_societe;
-			if(file_exists($img.'.png')){
-				$img .= '.png';
-			}elseif(file_exists($img.'.jpg')){
-				$img .= '.jpg';
-			}else{
-				$img .= '.jpeg';
-			}
-
-			if(is_readable($img)){
-				$pdf->Image($logo_server,20,12, 40,19);
-			}else{
-				$pdf->SetFont('Helvetica','B',16);
-				$pdf->SetY(12);
-				$pdf->SetX(20);
-				$pdf->MultiCell(40,19,utf8_decode("Logo"),0,'C');
-			}*/
-
-		}else{
-				$logodir = $conf->mycompany->dir_output;
-				if (!empty($conf->mycompany->multidir_output[$object->entity])) {
-					$logodir = $conf->mycompany->multidir_output[$object->entity];
-				}
-				if (empty($conf->global->MAIN_PDF_USE_LARGE_LOGO)) {
-					$logo = $logodir.'/logos/thumbs/'.$mysoc->logo_small;
-				} else {
-					$logo = $logodir.'/logos/'.$mysoc->logo;
-				}
-			
-			if(is_readable($logo)){
-				///home/dolites/public_html
-				$pdf->Image($logo,20,12, 40,19);
-			}else{
-	
-				
-				$pdf->SetFont('Helvetica','B',16);
-				$pdf->SetY(12);
-				$pdf->SetX(20);
-				$pdf->MultiCell(40,19,utf8_decode("Logo"),0,'C');
-			}
-		}
+        if (!empty($logo_2) && is_readable($logo_2) && getimagesize($logo_2)) {
+            $pdf->Image($logo_2, 20, 12, 40, 19);
+        } elseif (!empty($logo_1) && is_readable($logo_1) && getimagesize($logo_1)) {
+            $pdf->Image($logo_1, 20, 12, 40, 19);
+        }elseif (!empty($logo_3) && is_readable($logo_3) && getimagesize($logo_3)) {
+            $pdf->Image($logo_3, 20, 12, 40, 19);
+        }elseif (!empty($logo_4) && is_readable($logo_4) && getimagesize($logo_4)) {
+            $pdf->Image($logo_4, 20, 12, 40, 19, 'JPG');
+        }else{
+    
+          
+          $pdf->SetFont('Helvetica','B',16);
+          $pdf->SetY(12);
+          $pdf->SetX(20);
+          $pdf->MultiCell(40,19,utf8_decode("Logo"),0,'C');
+        }
+  
+      }else{
+          $logodir = $conf->mycompany->dir_output;
+          if (!empty($conf->mycompany->multidir_output[$object->entity])) {
+            $logodir = $conf->mycompany->multidir_output[$object->entity];
+          }
+          if (empty($conf->global->MAIN_PDF_USE_LARGE_LOGO)) {
+            $logo = $logodir.'/logos/thumbs/'.$mysoc->logo_small;
+          } else {
+            $logo = $logodir.'/logos/'.$mysoc->logo;
+          }
+        
+        if(is_readable($logo)){
+          ///home/dolites/public_html
+          $pdf->Image($logo,20,12, 40,19);
+        }else{
+    
+          
+          $pdf->SetFont('Helvetica','B',16);
+          $pdf->SetY(12);
+          $pdf->SetX(20);
+          $pdf->MultiCell(40,19,utf8_decode("Logo"),0,'C');
+        }
+      }
 		$date = "Bulletin de Paie :".$mois_tab[$mois_courant-1]." ".($annee ? : date("Y"));
 		$pdf->SetTextColor(0, 0, 60);
 		$pdf->SetFont('Helvetica','B',16);

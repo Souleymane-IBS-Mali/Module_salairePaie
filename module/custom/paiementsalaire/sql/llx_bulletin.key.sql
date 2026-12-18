@@ -28,7 +28,18 @@ ALTER TABLE llx_bulletin MODIFY nom_societe varchar(255);
 ALTER TABLE llx_bulletin MODIFY fonction varchar(255);
 ALTER TABLE llx_bulletin MODIFY compte varchar(50);
 ALTER TABLE llx_bulletin ADD date_creation timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
+ALTER TABLE llx_bulletin DROP somme_brut_imposable_annuel;
+ALTER TABLE llx_bulletin DROP taux_its_annuel;
+ALTER TABLE llx_bulletin DROP its_annuel;
+ALTER TABLE llx_bulletin DROP somme_its_mois;
+ALTER TABLE llx_bulletin DROP its_regulariser;
 
+ALTER TABLE llx_bulletin ADD nb_jour_travailler integer;
+ALTER TABLE llx_bulletin ADD taux_jours_travailler VARCHAR(4);
+
+ALTER TABLE llx_bulletin ADD conge_acquis DECIMAL(10,2);
+ALTER TABLE llx_bulletin ADD conge_paye DECIMAL(10,2);
+ALTER TABLE llx_bulletin ADD solde_conge DECIMAL(10,2);
 
 --ALTER TABLE llx_bulletin MODIFY annee integer;
 

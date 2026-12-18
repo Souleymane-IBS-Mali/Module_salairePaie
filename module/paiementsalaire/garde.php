@@ -51,19 +51,25 @@ $showtutorial = img_picto('', 'object_accounting');
     //print '<hr>';
 //----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // Insertion de la nouvelle version
-$num_v = "1.5.0";
+$num_v = "1.6.0";
 $statut = "stable";
 
-$changelog = "Ajout de la gestion complète des congés : "
-    ."initialisation et configuration des soldes, "
-    ."acquisition mensuelle de 2,5 jours, "
-    ."paiement partiel ou total des jours de congé, "
-    ."historique des paiements, alertes de solde "
-    ."et affichage des congés sur les bulletins de salaire.";
+$changelog = "Ajout des audits de paie : comparaison de deux mois pour tous les salariés, "
+    ."avec sélection des périodes disposant de bulletins générés, récapitulatif des écarts "
+    ."et raisons des changements (catégorie, ancienneté, salaires, primes et indemnités, "
+    ."selon les données disponibles). Comparaison du salaire de base, du salaire brut, "
+    ."de l’ITS, du salaire net, du net à payer, du coût total et de la situation matrimoniale, "
+    ."avec visualisation et export Excel. "
+    ."Ajout de la gestion de la facturation dans les exports Excel : configuration "
+    ."par société et par type de contrat des provisions pour précarité, congés et 13e mois, "
+    ."des honoraires de gestion et de la TVA, avec mois de prise d’effet et historique des versions. "
+    ."Ajout des colonnes contrat, provisions, coût total avec provisions, base honoraires, "
+    ."honoraires de gestion, coût total HT, TVA et coût total TTC facturé. "
+    ."Application des paramètres de la période et du contrat historique du bulletin, "
+    ."avec une feuille récapitulative des paramètres utilisés dans le fichier exporté.";
 
-$compatible_dolibarr = "Ajout de la gestion des congés et amélioration "
-    ."de la génération des bulletins avec enregistrement des jours acquis, "
-    ."des jours payés et du solde de congé.";
+$compatible_dolibarr = "Ajout des audits comparatifs de paie et de la gestion de la facturation "
+    ."dans les exports Excel, avec paramétrage par société et par type de contrat.";
 
 $download_link = "https://dolipaie-ibs-mali.com";
 $autheur = "Internet Business Services IBS-Mali";

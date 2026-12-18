@@ -16,5 +16,5 @@
 --
 -- ========================================================================
 
-ALTER TABLE llx_bareme_taxe2;
+--ALTER TABLE llx_bareme_taxe2;
 --drop table llx_bareme_taxe2;

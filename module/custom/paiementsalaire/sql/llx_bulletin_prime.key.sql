@@ -17,4 +17,6 @@
 -- ========================================================================
 
 ALTER TABLE llx_bulletin_prime ADD libelle VARCHAR(150);
+ALTER TABLE llx_bulletin_prime ADD cotisable integer;
+ALTER TABLE llx_bulletin_prime ADD imposable integer;
 --drop table llx_bulletin_prime;

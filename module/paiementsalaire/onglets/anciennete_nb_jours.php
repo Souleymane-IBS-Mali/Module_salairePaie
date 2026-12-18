@@ -227,8 +227,23 @@ for ($m = 1; $m <= 12; $m++) {
     }
 
     if (empty($obj_check->rowid)) {
-        $premier_mois_non_cloture = $m;
-        break;
+            $sql_check = "SELECT rowid 
+                  FROM ".MAIN_DB_PREFIX."bulletin 
+                  WHERE fk_societe = ".((int) $id_societe)." 
+                  AND annee = ".((int) $annee)." 
+                  AND mois = ".((int) $m)." 
+                  AND cloture = 'non'";
+        $res_check = $db->query($sql_check);
+        $obj_check = null;
+
+        if ($res_check) {
+            $obj_check = $db->fetch_object($res_check);
+        }
+
+        if (!empty($obj_check->rowid)){
+            $premier_mois_non_cloture = $m;
+            break;
+        }else $premier_mois_non_cloture = 0;
     }
 }
 

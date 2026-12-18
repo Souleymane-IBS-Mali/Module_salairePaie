@@ -29,6 +29,17 @@ $mois= GETPOST("mois", "int");
 $annee= GETPOST("annee", "int");
 $id_societe= GETPOST("id_societe", "int");
 
+// DEBUT AJOUT FACTURATION
+require_once DOL_DOCUMENT_ROOT.'/custom/paiementsalaire/lib/facturation_export.lib.php';
+try {
+    $paieFacturationExportContexte = paieFacturationExportPreparer($db, $user, (int) $conf->entity,
+        (int) $id_societe, (int) $mois, (int) $annee, (int) GETPOST('facturation_version', 'int'));
+} catch (Throwable $paieFacturationErreur) {
+    paieFacturationExportErreur($paieFacturationErreur, (int) $id_societe);
+    exit;
+}
+// FIN AJOUT FACTURATION
+
 $mois_tab = array(" Janvier "," Février "," Mars "," Avril "," Mai "," Juin "," Juillet "," Août "," Septembre "," Octobre "," Novembre "," Décembre ", " 13è Mois ");
 
 if($mois != 12){
@@ -852,6 +863,15 @@ $mois= GETPOST("mois", "int");
 $annee= GETPOST("annee", "int");
 $id_societe= GETPOST("id_societe", "int");
 
+
+// DEBUT AJOUT FACTURATION
+try {
+    paieFacturationExportAjouterColonnes($spreadsheet, $paieFacturationExportContexte);
+} catch (Throwable $paieFacturationErreur) {
+    paieFacturationExportErreur($paieFacturationErreur, (int) $id_societe);
+    exit;
+}
+// FIN AJOUT FACTURATION
 //Enregistrement dans les log || Traçabilité
 $sql_select = "SELECT firstname, lastname FROM ".MAIN_DB_PREFIX."user WHERE rowid=".$user->id;
 $obj = $db->fetch_object($db->query($sql_select));
