@@ -130,10 +130,10 @@ if ($action === 'liste') {
         print '</tbody></table></div>';
     }
 } else {
-    print load_fiche_titre($langs->trans('Configuration de la facturation'), '', '');
+    //print load_fiche_titre($langs->trans('Configuration de la facturation'), '', '');
         print '<div style="text-align:right; margin-bottom:14px;"><a href="./facturation_societe.php?mainmenu=paiementsalaire&amp;leftmenu=reglage&action=liste">Retour à la liste</a></div>';
     if ($obj_soc) {
-        print '<h2>'.paieFacturationH($obj_soc->nom).'</h2>';
+        print '<h1>Configurer la facturation de <mark>'.paieFacturationH($obj_soc->nom).'</mark></h1>';
     }
     //----------------------------------------------------------------------------------------------------------------------------------------
     print '<div id="facturation-contenu">';
@@ -151,16 +151,17 @@ if ($action === 'liste') {
     #facturation-contenu .fct-mentions {line-height:1.5; margin:10px 0;}
     #facturation-contenu input:disabled {opacity:1;}
     </style>';
+    print '<hr>';
     if ($erreur !== '') {
         print '<div class="error">'.paieFacturationH($erreur).'</div>';
     }
     if (!$obj_soc || !$types || !$parametresDisponibles) {
         if (!$erreur) { print '<div class="warning">Aucun type de contrat n’est défini dans le module.</div>'; }
     } else {
-        print '<p class="fct-mentions">Les réglages ci-dessous concernent uniquement <strong>'.paieFacturationH($obj_soc->nom).'</strong>. '
-            .'Les types de contrat proviennent de votre table type_contrat : CDD = 1, CDI = 2.</p>';
+        //print '<p class="fct-mentions">Les réglages ci-dessous concernent uniquement <strong>'.paieFacturationH($obj_soc->nom).'</strong>. '
+           // .'Les types de contrat proviennent de votre table type_contrat : CDD = 1, CDI = 2.</p>';
         if (!$numeroVersion) {
-            print '<div class="warning">Aucune configuration enregistrée. Les taux du modèle sont proposés ; renseignez les honoraires et enregistrez les types de contrat à utiliser.</div>';
+            //print '<div class="warning">Aucune configuration enregistrée. Les taux du modèle sont proposés ; renseignez les honoraires en fonction des types de contrat disponible.</div>';
         } elseif ($dateEffet > date('Y-m-d')) {
             print '<div class="warning">Cette configuration prend effet à partir du '.paieFacturationH(substr($dateEffet, 0, 7)).'. Elle n’est pas encore applicable.</div>';
         }
@@ -183,11 +184,11 @@ if ($action === 'liste') {
             print '<input type="hidden" name="version" value="'.(int) $numeroVersion.'">';
             print '<input type="hidden" name="expected_version" value="'.(int) $derniereVersion.'">';
         }
-        print '<div class="fct-barre"><label for="fct-periode"><strong>Mois de prise d’effet</strong></label> ';
+        /*print '<div class="fct-barre"><label for="fct-periode"><strong>Mois de prise d’effet</strong></label> ';
         print '<input type="month" id="fct-periode" name="periode_effet" value="'.paieFacturationH(substr($dateEffet, 0, 7)).'" required'.($edition ? '' : ' disabled').'>';
         print '<span>Application à partir du premier jour de ce mois.</span></div>';
         print '<p class="fct-mentions">Saisir <strong>2,5</strong> pour 2,5 %. Les provisions sélectionnées sont calculées sur le <strong>coût salarial</strong>. '
-            .'Pour la base honoraires, leurs taux sont appliqués au <strong>salaire brut</strong>. Les deux sélections sont indépendantes.</p>';
+            .'Pour la base honoraires, leurs taux sont appliqués au <strong>salaire brut</strong>. Les deux sélections sont indépendantes.</p>';*/
         foreach ($types as $type) {
             $idType = (int) $type->rowid;
             $regle = $rules[$idType];
@@ -203,7 +204,7 @@ if ($action === 'liste') {
             $disabled = $edition ? '' : ' disabled';
             print '<section class="fct-carte" data-contrat="'.$idType.'"><h3>'.paieFacturationH($type->libelle).' <small>(ID '.$idType.')</small></h3>';
             print '<label><input class="fct-configure" type="checkbox" name="configure['.$idType.']" value="1"'.(!empty($regle['configure']) ? ' checked' : '').$disabled.'> Configurer ce type de contrat</label>';
-            print '<div class="fct-table-wrap"><table class="fct-table"><thead><tr><th>Provision</th><th>Taux (%)</th><th class="fct-choix">Sur le coût salarial</th><th class="fct-choix">Dans la base honoraires</th></tr></thead><tbody>';
+            print '<div class="fct-table-wrap"><table class="fct-table"><thead><tr><th>Provision</th><th>Taux (%)</th><th class="fct-choix">Calculer sur le coût total salaire</th><th class="fct-choix">Calculer dans la base honoraires</th></tr></thead><tbody>';
             foreach (array('precarite'=>'Précarité', 'conge'=>'Congé', 'treizieme'=>'13e mois') as $cle => $label) {
                 $champ = $cle.'_taux';
                 $value = $saisie ? $regle[$champ] : paieFacturationFormatTaux($regle[$champ]);

@@ -199,11 +199,6 @@ function paiementsalaireSocieteHead($id_societe = 0, $id_convention)
 	$head[$h][2] = 'paies';
 	$h++;
 
-	$head[$h][0] = dol_buildpath("/paiementsalaire/onglets/audit.php?mainmenu=paiementsalaire&leftmenu=societe&id_societe=".$id_societe."&id_convention=".$id_convention, 1);
-	$head[$h][1] = $langs->trans("Audits");
-	$head[$h][2] = 'audit';
-	$h++;
-
 	$head[$h][0] = dol_buildpath("/paiementsalaire/onglets/bonus_paies.php?mainmenu=paiementsalaire&leftmenu=societe&id_societe=".$id_societe."&id_convention=".$id_convention, 1);
 	$head[$h][1] = $langs->trans("Complements de salaires");
 	$head[$h][2] = 'bonus';
@@ -247,6 +242,11 @@ function paiementsalaireSocieteHead($id_societe = 0, $id_convention)
 	$head[$h][0] = dol_buildpath("/paiementsalaire/onglets/validation_societe.php?mainmenu=paiementsalaire&leftmenu=societe&id_societe=".$id_societe."&id_convention=".$id_convention, 1);
 	$head[$h][1] = $langs->trans("Validation");
 	$head[$h][2] = 'validation';
+	$h++;
+
+	$head[$h][0] = dol_buildpath("/paiementsalaire/onglets/audit.php?mainmenu=paiementsalaire&leftmenu=societe&id_societe=".$id_societe."&id_convention=".$id_convention, 1);
+	$head[$h][1] = $langs->trans("Audits");
+	$head[$h][2] = 'audit';
 	$h++;
 
 	/*$head[$h][0] = dol_buildpath("/paiementsalaire/onglets/logo_societe.php?mainmenu=paiementsalaire&leftmenu=societe&id_societe=".$id_societe."&id_convention=".$id_convention, 1);

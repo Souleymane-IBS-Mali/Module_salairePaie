@@ -32,8 +32,24 @@ $id_societe= GETPOST("id_societe", "int");
 // DEBUT AJOUT FACTURATION
 require_once DOL_DOCUMENT_ROOT.'/custom/paiementsalaire/lib/facturation_export.lib.php';
 try {
-    $paieFacturationExportContexte = paieFacturationExportPreparer($db, $user, (int) $conf->entity,
-        (int) $id_societe, (int) $mois, (int) $annee, (int) GETPOST('facturation_version', 'int'));
+    $paieFacturationExportContexte = null;
+    // La facturation est facultative, les contrôles d’accès restent obligatoires.
+    if (!paieFacturationPeutLire($user)) {
+        throw new RuntimeException('Vous n’avez pas le droit de consulter cet export.');
+    }
+    if ((int) $mois < 1 || (int) $mois > 13 || (int) $annee < 1900 || (int) $annee > 9999) {
+        throw new InvalidArgumentException('Mois ou année de bulletin invalide.');
+    }
+    paieFacturationVerifierSociete($db, $user, (int) $conf->entity, (int) $id_societe);
+    $paieFacturationVersions = paieFacturationVersions($db, (int) $conf->entity, (int) $id_societe);
+    $paieFacturationVersionDemandee = (int) GETPOST('facturation_version', 'int');
+    $paieFacturationDateBulletin = sprintf('%04d-%02d-01', (int) $annee, min((int) $mois, 12));
+    // Sans configuration applicable au mois exporté, conserver l’export de paie seul.
+    // Une version explicitement demandée reste contrôlée, afin de ne pas l’ignorer.
+    if ($paieFacturationVersionDemandee > 0 || paieFacturationVersionAu($paieFacturationVersions, $paieFacturationDateBulletin) > 0) {
+        $paieFacturationExportContexte = paieFacturationExportPreparer($db, $user, (int) $conf->entity,
+            (int) $id_societe, (int) $mois, (int) $annee, $paieFacturationVersionDemandee);
+    }
 } catch (Throwable $paieFacturationErreur) {
     paieFacturationExportErreur($paieFacturationErreur, (int) $id_societe);
     exit;
@@ -866,7 +882,9 @@ $id_societe= GETPOST("id_societe", "int");
 
 // DEBUT AJOUT FACTURATION
 try {
-    paieFacturationExportAjouterColonnes($spreadsheet, $paieFacturationExportContexte);
+    if ($paieFacturationExportContexte !== null) {
+        paieFacturationExportAjouterColonnes($spreadsheet, $paieFacturationExportContexte);
+    }
 } catch (Throwable $paieFacturationErreur) {
     paieFacturationExportErreur($paieFacturationErreur, (int) $id_societe);
     exit;

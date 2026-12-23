@@ -7,7 +7,7 @@ function paieAuditJournaliser($action, $resultat, $contexte = array())
 {
     global $db, $user, $conf;
     $actions = array(
-        'apercu_excel' => 'Visualisation Excel de l’audit de paie',
+        'apercu_excel' => 'Visualisation de l’audit de paie',
         'export_excel' => 'Export Excel de l’audit de paie'
     );
     $objets = array(
@@ -222,7 +222,17 @@ function paieAuditResumeGroupe($group, $config)
     return implode(', ', $parts);
 }
 
-function paieAuditComparerDetails($before, $after, $config)
+/** Un intitulé de quatre mots maximum, sans montants ni phrase explicative. */
+function paieAuditLibelleCourt($label)
+{
+    $words = preg_split('/\s+/u', trim($label), -1, PREG_SPLIT_NO_EMPTY);
+    if (!$words) {
+        return 'Élément de paie';
+    }
+    return implode(' ', array_slice($words, 0, 4));
+}
+
+function paieAuditComparerDetails($before, $after, $config, &$libellesCourts)
 {
     $a = paieAuditGroupes($before, $config);
     $b = paieAuditGroupes($after, $config);
@@ -233,6 +243,7 @@ function paieAuditComparerDetails($before, $after, $config)
         $current = isset($b[$key]) ? $b[$key] : $a[$key];
         $label = implode(' / ', array_filter($current['labels'], 'strlen'));
         $name = $config['label'].' « '.($label !== '' ? $label : '#'.$key).' »';
+        $countBefore = count($motifs);
         if (!isset($a[$key])) {
             $motifs[] = $name.' : ajout en N ('.paieAuditResumeGroupe($b[$key], $config).').';
         } elseif (!isset($b[$key])) {
@@ -241,6 +252,22 @@ function paieAuditComparerDetails($before, $after, $config)
             $oldLabels = implode(' / ', array_filter($a[$key]['labels'], 'strlen'));
             $labelChange = $oldLabels !== $label ? ' ; libellé précédent : '.$oldLabels : '';
             $motifs[] = $name.' : '.paieAuditResumeGroupe($a[$key], $config).' → '.paieAuditResumeGroupe($b[$key], $config).$labelChange.'.';
+        }
+        if (count($motifs) > $countBefore) {
+            // Le libellé métier (ex. Prime de transport) est plus parlant que son identifiant.
+            $short = $label !== '' ? $label : $config['label'].' #'.$key;
+            if ($label !== '' && in_array($config['id'], array('fk_prime', 'fk_indemnite'), true)
+                && in_array($config['label'], array('Prime', 'Prime exceptionnelle', 'Indemnité'), true)
+                && !preg_match('/^(prime|indemnit[ée])\b/iu', $label)) {
+                $short = $config['label'].' '.$label;
+            }
+            if (in_array($config['label'], array('Ancienneté', 'Heures supplémentaires'), true)) {
+                $short = $config['label'];
+            }
+            if ($config['table'] === 'bulletin_taxe' && (int) $key === 1) {
+                $short = 'ITS';
+            }
+            $libellesCourts[] = paieAuditLibelleCourt($short);
         }
     }
     return $motifs;
@@ -254,6 +281,9 @@ function paieAuditLibellesMesures()
 function paieAuditComparerSalarie($before, $after)
 {
     $motifs = array();
+    $causes = array();
+    $calcules = array();
+    $mesuresModifiees = array();
     $missing = false;
     foreach (array('N−1' => $before, 'N' => $after) as $period => $snapshot) {
         if ($snapshot['status'] !== 'ok') {
@@ -262,30 +292,61 @@ function paieAuditComparerSalarie($before, $after)
         }
     }
     if ($missing) {
-        return array('motifs' => $motifs, 'status' => 'incomplet');
+        return array('motifs' => $motifs, 'motifs_courts' => array(), 'status' => 'incomplet', 'modifie' => false);
     }
     $fields = array('categorie' => array('Catégorie', false), 'echelon' => array('Échelon', false), 'situation_familiale' => array('Situation matrimoniale', false), 'nombre_enfant' => array('Nombre d’enfants', true), 'nombre_enfant_hand' => array('Nombre d’enfants handicapés', true), 'sursalaire' => array('Sursalaire', true), 'pourcentage' => array('Coefficient de proratisation', true), 'nb_jour_travailler' => array('Jours travaillés', true), 'salaire_brut_cotisable' => array('Base cotisable', true), 'salaire_brut_imposable' => array('Base imposable', true), 'contrat' => array('Contrat', false), 'fonction' => array('Fonction', false));
     foreach ($fields as $key => $info) {
         $a = isset($before['bulletin'][$key]) ? $before['bulletin'][$key] : null;
         $b = isset($after['bulletin'][$key]) ? $after['bulletin'][$key] : null;
         if (paieAuditDifferent($a, $b, $info[1])) {
+            if (in_array($key, array('salaire_brut_cotisable', 'salaire_brut_imposable'), true)) {
+                $calcules[] = $info[0];
+            } else {
+                $causes[] = $info[0];
+            }
             $motifs[] = $info[0].' : '.($info[1] ? paieAuditFormat(paieAuditNombre($a)) : (trim((string) $a) === '' ? 'Non renseigné' : $a)).' → '.($info[1] ? paieAuditFormat(paieAuditNombre($b)) : (trim((string) $b) === '' ? 'Non renseigné' : $b)).'.';
         }
     }
     foreach (paieAuditTablesDetails() as $key => $config) {
-        $motifs = array_merge($motifs, paieAuditComparerDetails($before['details'][$key], $after['details'][$key], $config));
+        $libelles = array();
+        $motifs = array_merge($motifs, paieAuditComparerDetails($before['details'][$key], $after['details'][$key], $config, $libelles));
+        if (in_array($key, array('cotisation', 'its', 'taxe2'), true)) {
+            // Les montants des prélèvements suivent souvent les éléments de salaire.
+            $calcules = array_merge($calcules, $libelles);
+            // Une modification des taux de cotisation peut être indépendante du salaire.
+            if ($libelles && $key !== 'its') {
+                $rates = $config;
+                $rates['fields'] = array('taux_employe', 'taux_employeur');
+                $ratesChanged = array();
+                paieAuditComparerDetails($before['details'][$key], $after['details'][$key], $rates, $ratesChanged);
+                $causes = array_merge($causes, $ratesChanged);
+            }
+        } else {
+            $causes = array_merge($causes, $libelles);
+        }
     }
+    $modifie = !empty($motifs);
     foreach (paieAuditLibellesMesures() as $key => $label) {
         $a = $before['mesures'][$key];
         $b = $after['mesures'][$key];
         if ($a === null || $b === null) {
             $motifs[] = $label.' : donnée incomplète, comparaison impossible.';
         } elseif (paieAuditDifferent($a, $b, true)) {
+            $modifie = true;
+            if ($key === 'salaire_base') {
+                $causes[] = 'Salaire de base';
+            } else {
+                $mesuresModifiees[] = $key === 'its' ? 'ITS' : $label;
+            }
             $motifs[] = $label.' : '.paieAuditFormat($a).' → '.paieAuditFormat($b).' (écart '.paieAuditFormat($b - $a).').';
         }
     }
     $incomplete = in_array(null, $before['mesures'], true) || in_array(null, $after['mesures'], true);
-    return array('motifs' => $motifs ? $motifs : array('Aucune variation.'), 'status' => $incomplete ? 'incomplet' : ($motifs ? 'variation' : 'identique'));
+    // Priorité aux éléments de paie. À défaut, afficher les variations calculées
+    // effectivement constatées, sans prétendre connaître une cause non enregistrée.
+    $courts = $causes ? $causes : ($calcules ? $calcules : $mesuresModifiees);
+    $courts = array_values(array_unique(array_map('paieAuditLibelleCourt', $courts)));
+    return array('motifs' => $motifs ? $motifs : array('Aucune variation.'), 'motifs_courts' => $courts, 'status' => $incomplete ? 'incomplet' : ($motifs ? 'variation' : 'identique'), 'modifie' => $modifie);
 }
 
 function paieAuditSnapshot($bulletins, $details)
@@ -391,17 +452,29 @@ function paieAuditPeriodesDemandees($available)
     if (count($keys) < 2) {
         throw new InvalidArgumentException('Au moins deux mois de bulletins générés sont nécessaires pour effectuer une comparaison.');
     }
-    $key1 = GETPOST('audit_periode1', 'alphanohtml');
-    $key2 = GETPOST('audit_periode2', 'alphanohtml');
-    $key1 = $key1 === '' ? $keys[1] : $key1;
-    $key2 = $key2 === '' ? $keys[0] : $key2;
+    $values = array(); $supplied = 0;
+    foreach (array('audit_mois1', 'audit_annee1', 'audit_mois2', 'audit_annee2') as $name) {
+        $raw = GETPOST($name, 'alphanohtml');
+        if ($raw !== '' && $raw !== null) { $supplied++; }
+        if ($raw !== '' && $raw !== null && (!is_scalar($raw) || !preg_match('/^[0-9]+$/D', (string) $raw))) {
+            throw new InvalidArgumentException('Sélectionnez un mois et une année valides pour chaque date.');
+        }
+        $values[] = (int) $raw;
+    }
+    if ($supplied === 0) {
+        return array($available[$keys[1]]['mois'], $available[$keys[1]]['annee'], $available[$keys[0]]['mois'], $available[$keys[0]]['annee']);
+    }
+    if ($supplied !== 4) {
+        throw new InvalidArgumentException('Choisissez le mois et l’année pour chacune des deux dates.');
+    }
+    list($month1, $year1, $month2, $year2) = $values;
+    $key1 = sprintf('%04d-%02d', $year1, $month1);
+    $key2 = sprintf('%04d-%02d', $year2, $month2);
     if (!isset($available[$key1]) || !isset($available[$key2])) {
         throw new InvalidArgumentException('Un des mois sélectionnés ne possède aucun bulletin généré pour cette société.');
     }
-    if ($key1 === $key2) {
-        throw new InvalidArgumentException('Choisissez deux mois différents.');
-    }
-    return array($available[$key1]['mois'], $available[$key1]['annee'], $available[$key2]['mois'], $available[$key2]['annee']);
+    if ($key1 === $key2) { throw new InvalidArgumentException('Choisissez deux mois différents.'); }
+    return $values;
 }
 
 function paieAuditAccesAutorise($user)
@@ -411,58 +484,74 @@ function paieAuditAccesAutorise($user)
 
 function paieAuditAfficherFormulaire($idSociete, $idConvention, $error)
 {
-    global $user, $db;
+    global $user, $db, $paieAuditResultat;
+    print '<hr>';
     if (!paieAuditAccesAutorise($user)) {
         print '<div class="error">Vous n’avez pas les droits pour consulter l’audit de paie.</div>';
         return;
     }
-    try {
-        $available = paieAuditPeriodesDisponibles($db, $idSociete);
-    } catch (Exception $e) {
-        print '<div class="error">'.paieAuditHtml($e->getMessage()).'</div>';
-        return;
-    }
-    if (!$available) {
-        print '<p>Aucun bulletin n’a encore été généré pour cette société sur les mois civils.</p>';
-        return;
-    }
+    try { $available = paieAuditPeriodesDisponibles($db, $idSociete); }
+    catch (Throwable $e) { print '<div class="error">'.paieAuditHtml($e->getMessage()).'</div>'; return; }
+    if (!$available) { print '<p>Aucun bulletin n’a encore été généré pour cette société sur les mois civils.</p>'; return; }
     $keys = array_keys($available);
-    $key1 = count($keys) > 1 ? $keys[1] : $keys[0];
-    $key2 = $keys[0];
-    if (count($keys) >= 2) {
-        try {
-            $selected = paieAuditPeriodesDemandees($available);
-            $key1 = sprintf('%04d-%02d', $selected[1], $selected[0]);
-            $key2 = sprintf('%04d-%02d', $selected[3], $selected[2]);
-        } catch (Exception $e) {
-            if ($error === '') {
-                $error = $e->getMessage();
-            }
-        }
+    $selected = array($available[$keys[min(1, count($keys)-1)]]['mois'], $available[$keys[min(1, count($keys)-1)]]['annee'], $available[$keys[0]]['mois'], $available[$keys[0]]['annee']);
+    if (count($available) >= 2) {
+        try { $selected = paieAuditPeriodesDemandees($available); }
+        catch (Throwable $e) { if ($error === '') { $error = $e->getMessage(); } }
     }
+    $byYear = array();
+    foreach ($available as $period) { $byYear[$period['annee']][$period['mois']] = paieAuditMoisNoms()[$period['mois']]; }
+    krsort($byYear, SORT_NUMERIC);
+    foreach ($byYear as &$months) { ksort($months, SORT_NUMERIC); } unset($months);
     print '<div class="paie-audit-formulaire">';
-    if ($error !== '') {
-        print '<div class="error">'.paieAuditHtml($error).'</div>';
-    }
-    print '<p>Choisissez les deux mois à comparer. Seuls les mois et années ayant des bulletins générés dans cette société sont proposés.</p>';
-    print '<style>.paie-audit-formulaire{max-width:100%;min-width:0}.paie-audit-selecteurs{display:flex;flex-wrap:wrap;gap:18px;align-items:end;margin:18px 0}.paie-audit-selecteurs label{display:flex;flex-direction:column;gap:6px}.paie-audit-selecteurs fieldset{border:1px solid #ddd;padding:12px 16px;min-width:0;width:320px;max-width:100%;box-sizing:border-box}.paie-audit-selecteurs select{width:100%;max-width:100%;box-sizing:border-box}.paie-audit-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}</style>';
-    print '<form method="get" target="_blank">';
+    if ($error !== '') { print '<div class="error">'.paieAuditHtml($error).'</div>'; }
+    print '<h1>Contrôle des variations de paie</h1>';
+    print '<style>.paie-audit-formulaire{max-width:100%;min-width:0}.paie-audit-selecteurs{display:flex;flex-wrap:wrap;gap:18px;align-items:end;margin:18px 0}.paie-audit-selecteurs fieldset{border:1px solid #ddd;padding:16px;width:420px;max-width:100%;min-width:0;box-sizing:border-box}.paie-audit-date{display:flex;gap:12px;flex-wrap:wrap}.paie-audit-date label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:120px}.paie-audit-date select{width:100%;box-sizing:border-box}.paie-audit-actions{margin:18px 0}.paie-audit-salarie{border:1px solid #ddd;border-radius:8px;padding:18px;margin:16px 0}.paie-audit-salarie h3{margin-top:0}.paie-audit-salarie li{margin:8px 0;overflow-wrap:anywhere}.paie-audit-rapport{max-width:1100px}</style>';
+    print '<form method="get" id="paie-audit-form">';
     print '<input type="hidden" name="mainmenu" value="paiementsalaire"><input type="hidden" name="leftmenu" value="societe">';
     print '<input type="hidden" name="id_societe" value="'.(int) $idSociete.'"><input type="hidden" name="id_convention" value="'.(int) $idConvention.'">';
     print '<div class="paie-audit-selecteurs">';
-    foreach (array(1 => array($key1, 'Premier mois'), 2 => array($key2, 'Deuxième mois')) as $index => $selection) {
-        print '<fieldset><legend>'.paieAuditHtml($selection[1]).'</legend><label>Mois et année<select name="audit_periode'.$index.'" required>';
-        foreach ($available as $key => $period) {
-            print '<option value="'.paieAuditHtml($key).'"'.($key === $selection[0] ? ' selected' : '').'>'.paieAuditHtml($period['label']).'</option>';
-        }
-        print '</select></label></fieldset>';
+    foreach (array(1 => 'Date de référence', 2 => 'Date à auditer') as $index => $label) {
+        $month = $selected[($index-1)*2]; $year = $selected[($index-1)*2+1];
+        print '<fieldset><legend>'.paieAuditHtml($label).'</legend><div class="paie-audit-date">';
+        print '<label for="audit-mois'.$index.'">Mois<select id="audit-mois'.$index.'" name="audit_mois'.$index.'" required>';
+        foreach ($byYear[$year] as $m => $name) { print '<option value="'.(int) $m.'"'.((int) $m === $month ? ' selected' : '').'>'.paieAuditHtml($name).'</option>'; }
+        print '</select></label><label for="audit-annee'.$index.'">Année<select id="audit-annee'.$index.'" name="audit_annee'.$index.'" required>';
+        foreach ($byYear as $y => $months) { print '<option value="'.(int) $y.'"'.((int) $y === $year ? ' selected' : '').'>'.(int) $y.'</option>'; }
+        print '</select></label></div></fieldset>';
     }
     $disabled = count($available) < 2 ? ' disabled' : '';
-    print '</div><div class="paie-audit-actions"><button class="button" type="submit" name="action_audit" value="apercuexcel"'.$disabled.'>Visualiser Excel</button><button class="button" type="submit" name="action_audit" value="excel"'.$disabled.'>Exporter Excel (.xlsx)</button></div></form>';
-    if ($disabled !== '') {
-        print '<p>Au moins deux mois de bulletins générés sont nécessaires pour effectuer une comparaison.</p>';
+    print '</div><div class="paie-audit-actions"><button class="button" type="submit" name="action_audit" value="auditer"'.$disabled.'>Auditer</button></div></form>';
+    if ($disabled !== '') { print '<p>Au moins deux mois de bulletins générés sont nécessaires pour effectuer une comparaison.</p>'; }
+    $json = json_encode($byYear, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    print '<script>(function(){var periods='.$json.';[1,2].forEach(function(i){var year=document.getElementById("audit-annee"+i),month=document.getElementById("audit-mois"+i);if(!year||!month)return;year.addEventListener("change",function(){var previous=month.value;while(month.options.length)month.remove(0);var choices=periods[year.value]||{};Object.keys(choices).sort(function(a,b){return Number(a)-Number(b);}).forEach(function(m){var option=document.createElement("option");option.value=m;option.textContent=choices[m];month.appendChild(option);});if(Object.prototype.hasOwnProperty.call(choices,previous))month.value=previous;if(window.jQuery)window.jQuery(month).trigger("change");});});}());</script>';
+    if (is_array($paieAuditResultat)) { paieAuditAfficherResultat($paieAuditResultat, $idSociete, $idConvention); }
+    print '</div>';
+}
+
+/** Le filtre est commun à la visualisation et au fichier Excel. */
+function paieAuditFiltrerChangements($employees)
+{
+    return array_filter($employees, function ($e) {
+        return !empty($e['comparaison']['modifie']);
+    });
+}
+
+function paieAuditAfficherResultat($result, $idSociete, $idConvention)
+{
+    $months = paieAuditMoisNoms(); $periods = $result['periodes'];
+    $p1 = $months[$periods[0]].' '.$periods[1]; $p2 = $months[$periods[2]].' '.$periods[3];
+    print '<section class="paie-audit-rapport" style="max-width:100%"><h2>Aperçu Excel — '.paieAuditHtml($p1).' / '.paieAuditHtml($p2).'</h2>';
+    print '<p><strong>'.count($result['salaries']).' salarié(s) avec changement.</strong></p>';
+    print '<iframe title="Aperçu Excel de l’audit de paie" sandbox="" style="display:block;width:100%;height:620px;border:1px solid #ddd;background:#fff" srcdoc="'.paieAuditHtml($result['apercu']).'"></iframe>';
+    print '<form method="get" class="paie-audit-actions">';
+    foreach (array('mainmenu'=>'paiementsalaire','leftmenu'=>'societe','id_societe'=>(int) $idSociete,'id_convention'=>(int) $idConvention,
+        'audit_mois1'=>$periods[0],'audit_annee1'=>$periods[1],'audit_mois2'=>$periods[2],'audit_annee2'=>$periods[3],'action_audit'=>'excel') as $name=>$value) {
+        print '<input type="hidden" name="'.paieAuditHtml($name).'" value="'.paieAuditHtml($value).'">';
     }
-    print '<p class="opacitymedium">Visualisez le classeur dans le navigateur ou téléchargez-le au format Excel (.xlsx).</p></div>';
+    print '<button class="button" type="submit">Exporter Excel (.xlsx)</button></form></section>';
+    $context = $result['log']; $context['duree_ms'] = (int) round((microtime(true)-$result['debut'])*1000);
+    paieAuditJournaliser('apercu_excel', 'genere', $context);
 }
 
 function paieAuditMotifPeriodes($motif, $label1, $label2)
@@ -482,7 +571,7 @@ function paieAuditExcelColonne($index)
     return $name;
 }
 
-function paieAuditRemplirExcel($book, $company, $employees, $periods)
+function paieAuditRemplirExcel($book, $company, $employees, $periods, $apercu = false)
 {
     $months = paieAuditMoisNoms();
     $p1 = $months[$periods[0]].' '.$periods[1];
@@ -493,7 +582,7 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
     $sheet->mergeCells('A1:X3');
     $sheet->setCellValueExplicit('A1', 'AUDIT COMPARATIF DE PAIE — '.$p1.' / '.$p2.' — '.$company['nom'], 's');
     $sheet->mergeCells('A4:X4');
-    $sheet->setCellValueExplicit('A4', 'Montants en FCFA. Cellule vide : donnée manquante. Tous les salariés sont inclus ; voir les motifs détaillés.', 's');
+    $sheet->setCellValueExplicit('A4', 'Montants en FCFA. Cellule vide : donnée manquante. Seuls les salariés ayant un changement constaté sont inclus ; voir les motifs détaillés.', 's');
     foreach (array('A' => 'MATRICULE', 'B' => 'PRÉNOM', 'C' => 'NOM') as $column => $label) {
         $sheet->mergeCells($column.'5:'.$column.'6');
         $sheet->setCellValueExplicit($column.'5', $label, 's');
@@ -527,6 +616,8 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
     $row = 7;
     $detailRow = 2;
     foreach ($employees as $e) {
+        $premierElementColore = false;
+        $premierElementLibelle = null;
         $before = $e['before']['status'] === 'ok' ? $e['before']['bulletin'] : array();
         $after = $e['after']['status'] === 'ok' ? $e['after']['bulletin'] : array();
         $identity = array($e['identite']['matricule'], $e['identite']['prenom'], $e['identite']['nom']);
@@ -544,7 +635,14 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
                 $column++;
             }
             if ($a !== null && $b !== null && paieAuditDifferent($a, $b, true)) {
-                $sheet->getStyle(paieAuditExcelColonne($column - 3).$row.':'.paieAuditExcelColonne($column - 1).$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+                if (!$apercu) {
+                    $sheet->getStyle(paieAuditExcelColonne($column - 3).$row.':'.paieAuditExcelColonne($column - 1).$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+                } elseif (!$premierElementColore) {
+                    // Uniquement la valeur du mois audité du premier élément différent.
+                    $sheet->getStyle(paieAuditExcelColonne($column - 2).$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+                    $premierElementColore = true;
+                    $premierElementLibelle = $key === 'its' ? 'ITS' : paieAuditLibelleCourt($label);
+                }
             }
         }
         foreach (array('V' => $before, 'W' => $after) as $cellColumn => $bulletin) {
@@ -552,12 +650,16 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
             $sheet->setCellValueExplicit($cellColumn.$row, (string) $value, 's');
         }
         if ($before && $after && paieAuditDifferent($before['situation_familiale'], $after['situation_familiale'], false)) {
-            $sheet->getStyle('V'.$row.':W'.$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+            if (!$apercu) {
+                $sheet->getStyle('V'.$row.':W'.$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+            } elseif (!$premierElementColore) {
+                $sheet->getStyle('W'.$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+                $premierElementColore = true;
+                $premierElementLibelle = 'Situation matrimoniale';
+            }
         }
-        $motifs = array();
         foreach ($e['comparaison']['motifs'] as $motif) {
             $motif = paieAuditMotifPeriodes($motif, $p1, $p2);
-            $motifs[] = $motif;
             $characters = preg_split('//u', $motif, -1, PREG_SPLIT_NO_EMPTY);
             if ($characters === false) {
                 throw new RuntimeException('Un motif contient des caractères invalides.');
@@ -574,17 +676,22 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
                 $detailRow++;
             }
         }
-        $summary = implode("\n", $motifs);
-        if (strlen($summary) > 30000) {
-            $summary = 'Consulter l’onglet « Motifs détaillés » : '.count($motifs).' motifs.';
+        $shortLabels = $e['comparaison']['motifs_courts'];
+        $summary = $shortLabels ? paieAuditLibelleCourt(reset($shortLabels)) : 'Élément de paie';
+        if ($apercu) {
+            if ($premierElementLibelle !== null) { $summary = $premierElementLibelle; }
+            if (!$premierElementColore) {
+                // Prime, ancienneté ou autre détail sans variation des six totaux.
+                $sheet->getStyle('X'.$row)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFFFF2CC');
+            }
         }
         $sheet->setCellValueExplicit('X'.$row, $summary, 's');
-        $sheet->getRowDimension($row)->setRowHeight(60);
+        $sheet->getRowDimension($row)->setRowHeight(24);
         $row++;
     }
     if (!$employees) {
         $sheet->mergeCells('A7:X7');
-        $sheet->setCellValueExplicit('A7', 'Aucune information disponible pour les deux mois sélectionnés.', 's');
+        $sheet->setCellValueExplicit('A7', 'Aucun changement constaté entre les bulletins comparables de ces deux dates.', 's');
     }
     $lastRow = max(7, $row - 1);
     $sheet->freezePane('D7');
@@ -598,7 +705,7 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
     $sheet->getStyle('D7:U'.$lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
     $sheet->getRowDimension(5)->setRowHeight(36);
     $sheet->getRowDimension(6)->setRowHeight(30);
-    foreach (array('A' => 18, 'B' => 24, 'C' => 24, 'V' => 26, 'W' => 26, 'X' => 85) as $col => $width) {
+    foreach (array('A' => 18, 'B' => 24, 'C' => 24, 'V' => 26, 'W' => 26, 'X' => 36) as $col => $width) {
         $sheet->getColumnDimension($col)->setWidth($width);
     }
     for ($col = 4; $col <= 21; $col++) {
@@ -615,22 +722,22 @@ function paieAuditRemplirExcel($book, $company, $employees, $periods)
     $book->setActiveSheetIndex(0);
 }
 
-function paieAuditCreerClasseurExcel($company, $employees, $periods)
+function paieAuditCreerClasseurExcel($company, $employees, $periods, $apercu = false)
 {
     // Chargement identique à export.php, avant l’envoi du fichier.
     require_once DOL_DOCUMENT_ROOT.'/includes/phpoffice/phpspreadsheet/src/autoloader.php';
     require_once DOL_DOCUMENT_ROOT.'/includes/Psr/autoloader.php';
     require_once PHPEXCELNEW_PATH.'Spreadsheet.php';
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-    paieAuditRemplirExcel($spreadsheet, $company, $employees, $periods);
+    paieAuditRemplirExcel($spreadsheet, $company, $employees, $periods, $apercu);
     return $spreadsheet;
 }
 
 function paieAuditTraiterDocument()
 {
-    global $db, $conf, $user;
+    global $db, $conf, $user, $paieAuditResultat;
     $actionAudit = GETPOST('action_audit', 'alpha');
-    if (!in_array($actionAudit, array('apercuexcel', 'excel'), true)) {
+    if (!in_array($actionAudit, array('auditer', 'apercuexcel', 'excel'), true)) {
         return '';
     }
     $startedAt = microtime(true);
@@ -656,28 +763,52 @@ function paieAuditTraiterDocument()
         $logContext['periode_1'] = $available[sprintf('%04d-%02d', $periods[1], $periods[0])]['label'];
         $logContext['periode_2'] = $available[sprintf('%04d-%02d', $periods[3], $periods[2])]['label'];
         $employees = paieAuditCharger($db, $idSociete, $periods[2], $periods[3], $periods[0], $periods[1]);
+        $total = count($employees);
+        $nonComparables = count(array_filter($employees, function ($e) { return $e['before']['status'] !== 'ok' || $e['after']['status'] !== 'ok'; }));
+        $employees = paieAuditFiltrerChangements($employees);
         $logContext['nombre_salaries'] = count($employees);
+        if ($actionAudit !== 'excel') {
+            $classeurApercu = paieAuditCreerClasseurExcel($companies[0], $employees, $periods, true);
+            // Les versions de PhpSpreadsheet livrées avec Dolibarr ne
+            // proposent pas toutes generateHtmlAll(). Utiliser save(), comme
+            // pour l'export XLSX, et capturer le HTML sans l'envoyer à la page.
+            $niveauBufferApercu = ob_get_level();
+            try {
+                $writerApercu = new \PhpOffice\PhpSpreadsheet\Writer\Html($classeurApercu);
+                $writerApercu->setSheetIndex(0);
+                if (!ob_start()) {
+                    throw new RuntimeException('Impossible de préparer la visualisation Excel.');
+                }
+                $writerApercu->save('php://output');
+                $htmlApercu = ob_get_contents();
+                if (!is_string($htmlApercu) || trim($htmlApercu) === '') {
+                    throw new RuntimeException('L’aperçu Excel généré est vide.');
+                }
+            } finally {
+                // Nettoyer uniquement les buffers ouverts pour cet aperçu,
+                // y compris en cas d'exception du writer.
+                while (ob_get_level() > $niveauBufferApercu) {
+                    if (!ob_end_clean()) {
+                        break;
+                    }
+                }
+                $classeurApercu->disconnectWorksheets();
+            }
+            $paieAuditResultat = array('salaries'=>$employees, 'periodes'=>$periods, 'total'=>$total,
+                'non_comparables'=>$nonComparables, 'log'=>$logContext, 'debut'=>$startedAt, 'apercu'=>$htmlApercu);
+            return '';
+        }
         $spreadsheet = paieAuditCreerClasseurExcel($companies[0], $employees, $periods);
         if (headers_sent()) {
             throw new RuntimeException('La sortie du classeur est bloquée par du contenu envoyé avant le rapport.');
         }
         header('Cache-Control: private, no-store, max-age=0');
         header('X-Content-Type-Options: nosniff');
-        if ($actionAudit === 'apercuexcel') {
-            // Aperçu HTML des deux feuilles du même classeur que l’export Excel.
-            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Html($spreadsheet);
-            $writer->writeAllSheets();
-            header('Content-Type: text/html; charset=UTF-8');
-            header_remove('Content-Disposition');
-            $writer->save('php://output');
-        } else {
-            $filename = sprintf('Audit_paie_societe_%d_%04d-%02d_%04d-%02d.xlsx', $idSociete, $periods[1], $periods[0], $periods[3], $periods[2]);
-            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename="'.$filename.'"');
-            // Écriture directe, comme dans votre fichier export.php.
-            $writer->save('php://output');
-        }
+        $filename = sprintf('Audit_paie_societe_%d_%04d-%02d_%04d-%02d.xlsx', $idSociete, $periods[1], $periods[0], $periods[3], $periods[2]);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="'.$filename.'"');
+        $writer->save('php://output');
         // Succès seulement après retour du writer ; ne garantit pas la réception par le navigateur.
         $logContext['duree_ms'] = (int) round((microtime(true) - $startedAt) * 1000);
         paieAuditJournaliser($logAction, 'genere', $logContext);
@@ -692,13 +823,14 @@ function paieAuditTraiterDocument()
     }
 }
 
+$paieAuditResultat = null;
 $paieAuditDocumentError = paieAuditTraiterDocument();
 // ===== FIN FONCTIONS AUDIT EXCEL =====
 
 
 llxHeader("", "Paiement | Salaire");
 //Titre 
-print load_fiche_titre($langs->trans("Imports avances/acomptes"), '', '');
+print load_fiche_titre($langs->trans("Comparatif des salaires"), '', '');
 //print '';
 $id_convention = GETPOST('id_convention','int');
 $id_societe = GETPOST('id_societe','int');

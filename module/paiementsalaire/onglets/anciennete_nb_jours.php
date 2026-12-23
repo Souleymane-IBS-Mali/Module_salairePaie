@@ -45,6 +45,7 @@ $fk_user = GETPOST("id","int");
 $fk_salarie = GETPOST("fk_salarie", "int");
 $id_convention = GETPOST("id_convention","int");
 $action = GETPOST("action", "alpha");
+$annee = GETPOST("annee","int");
 $message = "";
 $head = salaire_Head($fk_salarie, $fk_user, $id_societe, $id_convention);
     print dol_get_fiche_head($head, 'anciennete_nb_jours', "", -1, '');
@@ -85,6 +86,7 @@ if($user->id !=1 && $user->id != $fk_user && !$user->rights->paiementsalaire->sa
             $nb_jours = GETPOST("nb_jours", "int")?:0;
 			$id_rowid = GETPOST("id_rowid", "int");
             $mois = GETPOST("mois", "int")?:date('m');
+
             
             if(empty($nb_jours) && $nb_jours != 0){
                 $message = "Veuillez saisir 'LE NOMBRE DE JOUR TRAVAILLE'";
@@ -99,7 +101,8 @@ if($user->id !=1 && $user->id != $fk_user && !$user->rights->paiementsalaire->sa
                     $ancien_val = ($db->fetch_object($result))->jour;
 
                 $sql_update = 'UPDATE '.MAIN_DB_PREFIX.'salarie_nombre_jour_travaille SET jour='.$nb_jours.' WHERE rowid='.$id_rowid.' AND fk_salarie='.$fk_salarie;
-                if($db->query($sql_update)){
+                $res_update = $db->query($sql_update);
+                if($res_update && $db->affected_rows($res_update) > 0){
                     $message = "Nombre de jour travaillé modifié avec succès";
                     $action = "";
 
@@ -147,7 +150,10 @@ if($user->id !=1 && $user->id != $fk_user && !$user->rights->paiementsalaire->sa
 
         //-------------------------------------------------------------------------------------------
         print "<div style='float: right; display: inline''>";
-        $annee_rechercher = GETPOST("annee_rechercher", "int");
+        if(empty($annee))
+            $annee_rechercher = GETPOST("annee_rechercher", "int");
+        else $annee_rechercher = $annee;
+
         if(empty($annee_rechercher)){
 
             $sql_verif = "SELECT annee FROM ".MAIN_DB_PREFIX."bulletin WHERE fk_societe=".$id_societe." AND cloture='non'";
@@ -330,7 +336,7 @@ for ($i = 1; $i <= 12; $i++) {
 
             if ($modifiable) {
 
-                print '<a class="reposition editfielda" href="'.$_SERVER['PHP_SELF'].'?mainmenu=paiementsalaire&leftmenu=salarie&id_societe='.$id_societe.'&fk_salarie='.$fk_salarie.'&id='.$fk_user.'&id_convention='.$id_convention.'&action='.$act.'&id_mois='.$i.'">'.img_edit('Modifier', '').'</a>';
+                print '<a class="reposition editfielda" href="'.$_SERVER['PHP_SELF'].'?mainmenu=paiementsalaire&leftmenu=salarie&id_societe='.$id_societe.'&fk_salarie='.$fk_salarie.'&id='.$fk_user.'&id_convention='.$id_convention.'&action='.$act.'&id_mois='.$i.'&annee='.$annee.'">'.img_edit('Modifier', '').'</a>';
 
             } else {
 
